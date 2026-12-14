@@ -4,7 +4,7 @@
 
 Track your money, credit cards, loans and EMIs, then switch to **Trips** mode to split costs with friends and see exactly who owes whom. It runs in your browser, works offline, and keeps your data on your own device.
 
-**Live app:** `https://YOUR_USERNAME.github.io/kazuha/`
+**Live app:** `https://akiba-gin.github.io/personal-finance-manager/`
 
 <!-- Add screenshots here, for example:
 ![Home](docs/home.png)
@@ -82,7 +82,7 @@ If you want sync between **your own** devices, you have two options:
 There is nothing to build. It is one file, `index.html`.
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/kazuha.git
+git clone [https://github.com/Akiba-Gin/personal-finance-manager.git]
 cd kazuha
 python -m http.server 5173
 ```
@@ -93,7 +93,7 @@ Then open <http://localhost:5173>.
 
 1. Fork this repository.
 2. In your fork, open **Settings → Pages**, choose **Deploy from a branch**, then `main` and `/ (root)`.
-3. Your copy will be live at `https://YOUR_GITHUB_NAME.github.io/kazuha/`.
+3. Your copy will be live at `https://akiba-gin.github.io/personal-finance-manager/`.
 
 ### Turn on your own sync (optional)
 
