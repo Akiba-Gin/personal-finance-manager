@@ -4,7 +4,7 @@
 
 Track your money, credit cards, loans and EMIs, then switch to **Trips** mode to split costs with friends and see exactly who owes whom. It runs in your browser, works offline, and keeps your data on your own device.
 
-**Live app:** `https://akiba-gin.github.io/personal-finance-manager/`
+**Live app:** https://akiba-gin.github.io/personal-finance-manager/
 
 <!-- Add screenshots here, for example:
 ![Home](docs/home.png)
