@@ -117,9 +117,17 @@ nav button.on{color:var(--acl)}.cal button.sel{border-color:var(--acl)}:focus-vi
 @media (min-width:1280px){.dayhome{display:none}}
 .sch{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}.sc .sch h3{margin:0}
 .cts{width:auto;background:var(--bg);color:var(--mu);border:1px solid var(--line);border-radius:99px;padding:3px 8px;font-size:12px;cursor:pointer}
+.cbtn{background:var(--card);color:var(--mu);border:1px solid var(--line);border-radius:50%;width:36px;height:36px;display:grid;place-items:center;cursor:pointer;padding:0;flex:none}
+#calc{max-width:340px;margin:0 auto;padding-bottom:env(safe-area-inset-bottom)}
+.cdisp{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:8px 0 12px;text-align:right;min-height:96px;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden}
+#cdx{font-size:clamp(22px,7vw,32px);overflow-x:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
+#cdr{color:var(--acl);font-size:18px;min-height:24px}
+.ckeys{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.ck{height:clamp(46px,9vh,64px);border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--tx);font:inherit;font-size:20px;cursor:pointer}
+.ck.op{color:var(--acl)}.ck:active{filter:brightness(1.4)}.ck.z{grid-column:span 2}.ck.eq{background:var(--ac);color:var(--on);border-color:var(--ac)}
 </style></head>
 <body>
-<header><h1>Kazuha</h1><span style="display:flex;gap:8px;align-items:center"><button class="bell" id="bell" onclick="bellOpen()" aria-label="Notifications"></button><span class="chip" id="chip"></span><button class="av" id="av" onclick="profile()" aria-label="Profile"></button></span></header>
+<header><h1>Kazuha</h1><span style="display:flex;gap:8px;align-items:center"><button class="bell" id="bell" onclick="bellOpen()" aria-label="Notifications"></button><span class="chip" id="chip"></span><button class="cbtn" onclick="calcOpen()" aria-label="Calculator"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/></svg></button><button class="av" id="av" onclick="profile()" aria-label="Profile"></button></span></header>
 <div class="mode"><button id="m1" onclick="setMode('money')">Money</button><button id="m2" onclick="setMode('trips')">Trips</button><button id="m3" onclick="setMode('split')">Split</button></div>
 <main id="v"></main>
 <aside id="side" aria-label="Live charts"></aside>
@@ -505,6 +513,33 @@ function ctCard(t,b){const tp=document.createElement('template');tp.innerHTML=b;
  else{const hi=Math.max(0,...V),lo=Math.min(0,...V),rg=hi-lo||1,y=v=>10+(hi-v)/rg*100,y0=y(0),x=i=>n>1?20+i*300/(n-1):170,lb=R.map((r,i)=>`<text x="${(ty=='col'?20+(i+.5)*300/n:x(i)).toFixed(1)}" y="128" text-anchor="middle" class="t2" font-size="8">${esc(r.n.length>7?r.n.slice(0,6)+'…':r.n)}</text>`).join('');
   svg=`<svg viewBox="0 0 340 135" role="img" aria-label="${esc(t)}"><line class="gl" x1="14" x2="326" y1="${y0.toFixed(1)}" y2="${y0.toFixed(1)}"/>`+(ty=='col'?V.map((v,i)=>{const bw=300/n*.6,bx=20+(i+.5)*300/n-bw/2;return`<rect class="cb" x="${bx.toFixed(1)}" y="${Math.min(y(v),y0).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(2,Math.abs(y(v)-y0)).toFixed(1)}" rx="4" fill="${col[i]}"/>`}).join(''):`<path class="cl" pathLength="1" d="${V.map((v,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1)).join(' ')}" fill="none" stroke="#4fc46a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`+V.map((v,i)=>`<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="4" fill="${col[i]}"/>`).join(''))+lb+'</svg>'}
  return`<div class="sc">${hd}${tp.innerHTML}<div class="cht" style="padding:0">${svg}</div>${R.map((r,i)=>`<div class="hl" style="margin:6px 0"><span><i class="cdot" style="background:${col[i]}"></i>${esc(r.n)}</span><b>${esc(r.vt)}${pc?' · '+Math.round(A[i]/T*100)+'%':''}</b></div>`).join('')}</div>`}
+// ===== Calculator =====
+let cx='',cd0=0;
+const CK=[['C','c','op'],['⌫','b','op'],['%','%','op'],['÷','/','op'],['7'],['8'],['9'],['×','*','op'],['4'],['5'],['6'],['−','-','op'],['1'],['2'],['3'],['+','+','op'],['0','0','z'],['.'],['=','=','eq']],
+cFmt=v=>v.toLocaleString('en-IN',{maximumFractionDigits:10});
+function cEval(s){const t=s.match(/\d+\.?\d*|\.\d+|[-+*/%]/g)||[];let i=0;
+ const fac=()=>{let n=1;while(t[i]=='-'){n=-n;i++}if(!/^[\d.]/.test(t[i]||''))throw 0;let v=n*parseFloat(t[i++]),p=0;while(t[i]=='%'){v/=100;p=1;i++}return[v,p]},
+ term=()=>{let[v,p]=fac();while(t[i]=='*'||t[i]=='/'){const o=t[i++],[w]=fac();if(o=='/'&&w==0)throw 0;v=o=='*'?v*w:v/w;p=0}return[v,p]};
+ let[v]=term();while(t[i]=='+'||t[i]=='-'){const o=t[i++],[w,p]=term(),d=p?v*w:w;v=o=='+'?v+d:v-d}
+ if(i<t.length)throw 0;return +v.toFixed(10)}
+function cDraw(){let r='';try{if(/[-+*/%]/.test(cx.replace(/^-/,'')))r='= '+cFmt(cEval(cx))}catch(e){}
+ $('#cdx').textContent=cx.replace(/\*/g,'×').replace(/\//g,'÷').replace(/-/g,'−')||'0';$('#cdr').textContent=r||' ';$('#cdx').scrollLeft=1e5}
+function cKey(k){if(navigator.vibrate)navigator.vibrate(8);const op='+-*/',last=cx.slice(-1),cur=cx.split(/[-+*/]/).pop();
+ if(k=='c'){cx='';cd0=0}
+ else if(k=='b'){cx=cd0?'':cx.slice(0,-1);cd0=0}
+ else if(k=='='){try{cx=String(cEval(cx));cd0=1}catch(e){}}
+ else{if(cd0&&/[\d.]/.test(k))cx='';cd0=0;
+  if(op.includes(k)){if(!cx&&k!='-')return;if(op.includes(last))cx=cx.slice(0,-1);cx+=k}
+  else if(k=='%'){if(/\d$/.test(cx))cx+=k}
+  else if(k=='.'){if(cur.includes('.')||last=='%')return;cx+=cur?'.':'0.'}
+  else{if(last=='%')return;cx=cur=='0'?cx.slice(0,-1)+k:cx+k}}
+ cDraw()}
+function calcCopy(){try{navigator.clipboard.writeText(String(cEval(cx)))}catch(e){}}
+function calcOpen(){cx='';cd0=0;$('#sh').innerHTML=`<div class="top"><button type="button" class="x" onclick="close_()">✕</button><b>Calculator</b><button type="button" class="chip" onclick="calcCopy()">Copy</button></div><div id="calc"><div class="cdisp" aria-live="polite"><div id="cdx"></div><div id="cdr"></div></div><div class="ckeys">${CK.map(k=>`<button type="button" class="ck ${k[2]||''}" onclick="cKey('${k[1]||k[0]}')">${k[0]}</button>`).join('')}</div></div>`;$('#m').classList.add('on');cDraw()}
+document.addEventListener('keydown',e=>{if(!$('#calc')||!$('#m').classList.contains('on')||e.ctrlKey||e.metaKey||e.altKey)return;
+ if(e.key=='Escape'){close_();return}
+ const M={x:'*',X:'*','×':'*','÷':'/',',':'.',Enter:'=',Delete:'c',c:'c',C:'c',Backspace:'b'},v=M[e.key]||e.key;
+ if(M[e.key]||/^[\d.+\-*\/%=]$/.test(e.key)){e.preventDefault();cKey(v)}});
 function render(keep){theme();$('#v').innerHTML=V[curV()]();{const h=sideHtml();if(h!==SD){SD=h;$('#side').innerHTML=h}}$('#m1').className=mode=='money'?'on':'';$('#m2').className=mode=='trips'?'on':'';$('#m3').className=mode=='split'?'on':'';$('#nav').innerHTML=mode=='split'?snav():mode=='trips'?tnav():[['home','Home'],['txns','Txns']].map(x=>`<button class="${tab==x[0]?'on':''}" onclick="go('${x[0]}')">${x[1]}</button>`).join('')+`<button class="fab" data-l=" Add transaction" onclick="addTxn()">+</button>`+[['wealth','Wealth'],['health','Health']].map(x=>`<button class="${tab==x[0]?'on':''}" onclick="go('${x[0]}')">${x[1]}</button>`).join('');chip();bell();
  if(keep){const i=$('#q');if(i){i.focus();i.setSelectionRange(q.length,q.length)}}}
 db.nd=db.nd.filter(o=>o.u>Date.now()-15552e6);
