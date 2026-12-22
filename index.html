@@ -639,6 +639,11 @@ function lnd(l){let d=nd(l.day);if(l.first&&!isNaN(+lfm(l))){const f=lfm(l),s=ne
 function lbase(l){const n=today(),m=new Date(n.getFullYear(),n.getMonth(),1);return l.first&&!isNaN(+lfm(l))&&lfm(l)>m?lfm(l):m}
 // ===== Pause goals =====
 function goalPause(id){const g=db.goals.find(x=>x.id==id);if(g)put('goals',{...g,paused:g.paused?0:1})}
+// ===== Auto-capitalise words =====
+const capOK=t=>t&&t.tagName=='INPUT'&&(t.type||'text')=='text'&&!['upi','email','phone'].includes(t.name)&&t.id!='q'&&!t.closest('#calcw,#calw');
+document.addEventListener('focusin',e=>{if(capOK(e.target))e.target.setAttribute('autocapitalize','words')});
+document.addEventListener('input',e=>{const t=e.target;if(e.isComposing||!capOK(t))return;const v=t.value,n=v.replace(/(^|[\s,])(\p{Ll})/gu,(m,a,b)=>a+b.toUpperCase());
+ if(n!==v){const s=t.selectionStart,en=t.selectionEnd;t.value=n;try{t.setSelectionRange(s,en)}catch(x){}}});
 function render(keep){theme();$('#v').innerHTML=V[curV()]();{const h=sideHtml();if(h!==SD){SD=h;$('#side').innerHTML=h}}$('#m1').className=mode=='money'?'on':'';$('#m2').className=mode=='trips'?'on':'';$('#m3').className=mode=='split'?'on':'';$('#nav').innerHTML=mode=='split'?snav():mode=='trips'?tnav():[['home','Home'],['txns','Txns']].map(x=>`<button class="${tab==x[0]?'on':''}" onclick="go('${x[0]}')">${x[1]}</button>`).join('')+`<button class="fab" data-l=" Add transaction" onclick="addTxn()">+</button>`+[['wealth','Wealth'],['health','Health']].map(x=>`<button class="${tab==x[0]?'on':''}" onclick="go('${x[0]}')">${x[1]}</button>`).join('');chip();calDraw();bell();
  if(keep){const i=$('#q');if(i){i.focus();i.setSelectionRange(q.length,q.length)}}}
 db.nd=db.nd.filter(o=>o.u>Date.now()-15552e6);
