@@ -189,7 +189,7 @@ const K='kazuha-db';
 const $=s=>document.querySelector(s);
 let db=JSON.parse(localStorage.getItem(K)||'{"accounts":[],"cards":[],"loans":[],"txns":[]}');for(const c of['goals','lent','invs','prof','emis','trips','texp','tpay','tplan','people','sexp','spay','nd'])db[c]=db[c]||[];
 let tab='home',tt='all',q='',tok=null,tc=null,fid=null,st='Local only',tm,cm=new Date(new Date().getFullYear(),new Date().getMonth(),1),cd=new Date().toLocaleDateString('en-CA');
-const uid=()=>crypto.randomUUID(),live=c=>c=='loans'?db[c].filter(x=>!x.d).map(l=>({...l,emi:lemi(l)})):db[c].filter(x=>!x.d);
+const uid=()=>crypto.randomUUID(),live=c=>c=='txns'?live0(c).concat(virtTx()):live0(c),live0=c=>c=='loans'?db[c].filter(x=>!x.d).map(l=>({...l,emi:lemi(l)})):db[c].filter(x=>!x.d);
 const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
 const inr=p=>(p<0?'-':'')+'₹'+(Math.abs(p)/100).toLocaleString('en-IN',{maximumFractionDigits:2});
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -213,7 +213,7 @@ const fd=x=>new Date(typeof x=='string'&&x.length==10?x+'T00:00':x).toLocaleDate
 const persist=()=>localStorage.setItem(K,JSON.stringify(db));
 const save=()=>{persist();render();clearTimeout(tm);if(tok)tm=setTimeout(sync,2500)};
 const put=(c,o)=>{o.u=Date.now();let i=db[c].findIndex(x=>x.id==o.id);o.c=o.c||(i<0?o.u:db[c][i].c);i<0?db[c].push(o):db[c][i]=o;save()};
-const del=(c,id)=>{if(!confirm('Delete this?'))return;let o=db[c].find(x=>x.id==id);o.d=1;o.u=Date.now();save()};
+const del=(c,id)=>{if(!confirm('Delete this?'))return;let o=db[c].find(x=>x.id==id);if(!o)return alert('This amount is your share from Trips or Split. Delete it there.');o.d=1;o.u=Date.now();save()};
 
 // ===== Firebase sync (Google sign-in + one private Firestore doc per user) =====
 const myCfg=(()=>{try{const c=JSON.parse(localStorage.getItem('kazuha-fb'));return c&&c.apiKey&&c.projectId?c:null}catch(e){return null}})(),cfg=myCfg||firebaseConfig,ok=!cfg.apiKey.startsWith('YOUR_');let au,fs;
@@ -246,7 +246,7 @@ const accO=()=>[['','—']].concat(live('accounts').map(a=>[a.id,a.name]));
 const cardO=()=>[['','—']].concat(live('cards').map(a=>[a.id,a.name]));
 const CATS=['Food','Transport','Shopping','Bills','Rent','Health','Fun','Other'].map(c=>[c,c]);
 const rs=v=>v==null?'':v/100,cl=(v,a,b)=>Math.min(b,Math.max(a,Math.round(+v||0))),fnd=(c,id)=>id&&db[c].find(x=>x.id==id)||{};
-function addTxn(id,pre){const o=id?fnd('txns',id):(pre||{});
+function addTxn0(id,pre){const o=id?fnd('txns',id):(pre||{});
  if(!o.id&&!live('accounts').length&&!live('cards').length)return alert('Add a bank account or a credit card first (Wealth tab).');
  open_(o.id?'Edit transaction':'Add transaction',[{n:'type',l:'Type',v:o.type,o:[['debit','Spent from bank'],['credit','Spent on credit card'],['income','Money in'],['sip','SIP / investment'],['transfer','Paid card bill'],['self','Self transfer (bank to bank)']]},{n:'amt',l:'Amount (₹)',t:'number',v:rs(o.amt)},{n:'acc',l:'Bank account (for a self transfer: the account the money leaves)',v:o.acc,o:accO()},{n:'to',l:'To bank account (self transfer only)',v:o.to,o:accO()},{n:'card',l:'Credit card (card spends and bill payments)',v:o.card,o:cardO()},{n:'cat',l:'Category',v:o.cat,o:CATS},{n:'date',l:'Date',t:'date',v:o.date||new Date().toLocaleDateString('en-CA')},{n:'time',l:'Time',t:'time',r:false,v:o.id?(o.time||''):TT()},{n:'note',l:'Note',r:false,v:o.note}],d=>{
   const need=d.type=='credit'?d.card:d.type=='transfer'?d.acc&&d.card:d.type=='self'?d.acc&&d.to&&d.acc!=d.to:d.acc;
@@ -316,7 +316,7 @@ home(){const m=monthTx(),sp=sum(m.filter(t=>['debit','credit'].includes(t.type))
  <h2>Recent</h2>${recent.length?recent.map(trow).join(''):empty('No transactions yet.','Add transaction','addTxn')}`},
 txns(){const T=[['all','All'],['credit','Credit'],['debit','Debit'],['sip','SIP'],['transfer','Transfers'],['self','Self'],['income','Income']];
  let l=live('txns').filter(t=>tt=='all'||t.type==tt).filter(t=>((t.note||'')+' '+(t.cat||'')).toLowerCase().includes(q.toLowerCase())).sort((a,b)=>(b.date+(b.time||'')).localeCompare(a.date+(a.time||''))||b.u-a.u);
- return`<h2 style="margin-top:6px">Transactions <button class="chip" onclick="go('cal')">Calendar</button></h2><input class="srch" id="q" placeholder="Search" value="${esc(q)}" oninput="q=this.value;render(1)"><div class="tabs">${T.map(x=>`<button class="${tt==x[0]?'on':''}" onclick="tt='${x[0]}';render()">${x[1]}</button>`).join('')}</div>${l.length?l.map(trow).join(''):empty('Nothing here yet.','Add transaction','addTxn')}`},
+ return`<h2 style="margin-top:6px">Transactions <button class="chip" onclick="go('cal')">Calendar</button> <button class="chip ${vtOn()?'tg-on':'tg-off'}" onclick="vtTog()">${vtOn()?'🟢 Trips & Split in Money':'🔴 Trips & Split not in Money'}</button></h2><input class="srch" id="q" placeholder="Search" value="${esc(q)}" oninput="q=this.value;render(1)"><div class="tabs">${T.map(x=>`<button class="${tt==x[0]?'on':''}" onclick="tt='${x[0]}';render()">${x[1]}</button>`).join('')}</div>${l.length?l.map(trow).join(''):empty('Nothing here yet.','Add transaction','addTxn')}`},
 wealth(){const T=totals(),pc=T.assets+T.cards+T.loans?T.assets/(T.assets+T.cards+T.loans)*100:0;
  return`<h2 style="margin-top:6px">Wealth</h2><div class="grid" style="grid-template-columns:1fr"><div class="box"><small>Net worth</small><b class="${T.nw<0?'rd':'gn'}" style="font-size:30px">${inr(T.nw)}</b><div class="bar"><i style="width:${pc}%"></i></div><small>Assets ${inr(T.assets)} · Liabilities ${inr(T.cards+T.loans)}</small></div></div>
  <h2>Bank accounts <button class="chip" onclick="addAcc()">+ Add</button></h2>${live('accounts').map(a=>`<div class="row vb" style="${vst(a)}"><div><b>${esc(a.name)}</b><small>${esc(a.kind||'Bank')}</small></div><div class="r">${inr(bal(a))}<button class="x" onclick="addAcc('${a.id}')">✎</button><button class="x" onclick="del('accounts','${a.id}')">×</button></div></div>`).join('')||empty('No accounts yet.','Add account','addAcc')}
@@ -489,7 +489,7 @@ function togPlan(id){const x=db.tplan.find(y=>y.id==id);put('tplan',{...x,done:x
 const TS={
 exp:(t,c)=>`<div class="sub" style="padding-bottom:8px">${cats(c).map(([k,v])=>esc(k)+' '+inr(v)).join(' · ')||'No expenses yet'}</div>${[...c.ex].sort((a,b)=>b.date.localeCompare(a.date)).map(e=>`<div class="row"><div><b>${esc(e.title)}</b><small>${fd(e.date)} · ${esc(e.cat)} · paid by ${esc(c.nm(e.payer))}${depTxt(e)} · split ${e.by.length==c.P.length?'equally among all '+e.by.length:'among '+e.by.length+': '+e.by.map(i=>esc(c.nm(i))).join(', ')}</small></div><div class="r">${inr(ea(e))}${e.dep&&e.ref==null?` <button class="chip" onclick="depBack('${e.id}')">Deposit back</button>`:''}${edx('addTexp',e.id)}</div></div>`).join('')||empty('Add the first expense.','Add expense','addTexp')}`,
 plan:(t,c)=>{const L=live('tplan').filter(x=>x.trip==t.id).sort((a,b)=>(a.date||'').localeCompare(b.date||''));return`<div class="sub" style="padding-bottom:8px">Planned cost ${inr(sum(L,x=>x.est))}${t.budget?' · budget '+inr(t.budget):''} <button class="chip" onclick="addPlan()">+ Add</button></div>${L.map(x=>`<div class="row"><div><b style="${x.done?'text-decoration:line-through;opacity:.6':''}">${esc(x.title)}</b><small>${x.date?fd(x.date):''}${x.est?' · est '+inr(x.est):''}${x.note?' · '+esc(x.note):''}</small></div><div class="r"><button class="chip" onclick="togPlan('${x.id}')">${x.done?'Done ✓':'Mark done'}</button>${edx('addPlan',x.id)}</div></div>`).join('')||empty('Plan places and activities for this trip.','Add to plan','addPlan')}`},
-ppl:(t,c)=>`<div class="sub" style="padding-bottom:8px">People <button class="chip" onclick="addPerson()">+ Add person</button></div>${c.P.map(p=>{const s=c.st[p.id];return`<div class="row"><div><b>${esc(p.name)}</b><small>paid ${inr(s.paid)} · share ${inr(s.share)}</small></div><div class="r"><span class="${s.net>0?'gn':s.net<0?'rd':''}">${inr(s.net)}</span><button class="x" onclick="addPerson('${p.id}')">✎</button><button class="x" onclick="rmPerson('${p.id}')">×</button></div></div>`}).join('')}
+ppl:(t,c)=>`<div class="sub" style="padding-bottom:8px">People <button class="chip" onclick="addPerson()">+ Add person</button></div>${c.P.map(p=>{const s=c.st[p.id];return`<div class="row"><div><b>${esc(p.name)}${tripMeId(t)==p.id?' (you)':''}</b><small>${tripMeId(t)==p.id?'':`<button class="chip" onclick="tripMe('${p.id}')">This is me</button> `}paid ${inr(s.paid)} · share ${inr(s.share)}</small></div><div class="r"><span class="${s.net>0?'gn':s.net<0?'rd':''}">${inr(s.net)}</span><button class="x" onclick="addPerson('${p.id}')">✎</button><button class="x" onclick="rmPerson('${p.id}')">×</button></div></div>`}).join('')}
  <h2>Money given between people <button class="chip" onclick="addPay()">+ Add</button></h2><div class="sub" style="padding-bottom:6px;font-size:13px">Advances, loans and settling up.</div>${c.pay.map(x=>`<div class="row"><div><b>${esc(c.nm(x.from))} → ${esc(c.nm(x.to))}</b><small>${esc(x.kind||'')} · ${fd(x.date)}${x.note?' · '+esc(x.note):''}</small></div><div class="r">${inr(x.amt)}${edx('addPay',x.id)}</div></div>`).join('')||'<div class="empty">Nothing recorded.</div>'}`,
 settle:(t,c)=>{const tr=settleList(c),ct=cats(c),sh=sum(c.P,p=>c.st[p.id].share),ok2=sum(c.P,p=>c.st[p.id].net)==0;
  return`<div class="sub" style="padding-bottom:8px;font-size:13px">How it works: each person's balance = money they put in (paid for things + handed to others) − money they used (their share of costs + money received). A plus balance gets money back, a minus balance pays. Any odd paisa from a split goes to the first names.</div>
@@ -719,6 +719,15 @@ document.addEventListener('change',e=>{const s=e.target;if(!s||s.tagName!='SELEC
  const n=(prompt('New category name')||'').trim().slice(0,24);if(!n){s.selectedIndex=0;return}
  const ex=[...s.options].find(o=>o.value.toLowerCase()==n.toLowerCase());if(ex){s.value=ex.value;return}
  put('ccat',{id:uid(),name:n});s.insertBefore(new Option(n,n),s.querySelector('option[value="Other"]')||s.options[s.options.length-1]);s.value=n});
+// ===== Trips and Split in Money =====
+const vtOn=()=>localStorage.getItem('kazuha-vt')!='0';
+function vtTog(){try{localStorage.setItem('kazuha-vt',vtOn()?'0':'1')}catch(e){}render()}
+const tripMeId=t=>{const P=t.people||[];if(t.me&&P.some(p=>p.id==t.me))return t.me;return(P.find(p=>p.name.toLowerCase()==(nm()||'').toLowerCase())||{}).id||''};
+function tripMe(pid){const t=db.trips.find(x=>x.id==tid);if(t)put('trips',{...t,me:pid})}
+function virtTx(){if(!vtOn())return[];const o=[],TC={Travel:'Transport',Stay:'Other',Food:'Food',Activities:'Fun',Other:'Other'};
+ live('trips').forEach(t=>{const me=tripMeId(t);if(!me)return;const s=calc(t.id).st[me];(s?s.lines:[]).forEach(l=>{if(l.sh>0)o.push({id:'v_t_'+l.e.id,type:'debit',virt:1,amt:l.sh,cat:TC[l.e.cat]||'Other',date:l.e.date,time:'',note:'🧳 '+t.name+': '+l.e.title,acc:'',card:'',u:0})})});
+ live('sexp').forEach(e=>{const s=(e.sh||{}).me;if(s>0)o.push({id:'v_s_'+e.id,type:'debit',virt:1,amt:s,cat:'Other',date:e.date,time:'',note:'🤝 '+e.title,acc:'',card:'',u:0})});return o}
+function addTxn(...a){if(String(a[0]).startsWith('v_'))return alert('This amount is your share from Trips or Split. Edit or delete it there.');return addTxn0(...a)}
 function render(keep){catSync();theme();$('#v').innerHTML=V[curV()]();{const h=sideHtml();if(h!==SD){SD=h;$('#side').innerHTML=h}}$('#m1').className=mode=='money'?'on':'';$('#m2').className=mode=='trips'?'on':'';$('#m3').className=mode=='split'?'on':'';$('#nav').innerHTML=mode=='split'?snav():mode=='trips'?tnav():[['home','Home'],['txns','Txns']].map(x=>`<button class="${tab==x[0]?'on':''}" onclick="go('${x[0]}')">${x[1]}</button>`).join('')+`<button class="fab" data-l=" Add transaction" onclick="addTxn()">+</button>`+[['wealth','Wealth'],['health','Health']].map(x=>`<button class="${tab==x[0]?'on':''}" onclick="go('${x[0]}')">${x[1]}</button>`).join('');chip();calDraw();bell();
  if(keep){const i=$('#q');if(i){i.focus();i.setSelectionRange(q.length,q.length)}}}
 db.nd=db.nd.filter(o=>o.u>Date.now()-15552e6);
