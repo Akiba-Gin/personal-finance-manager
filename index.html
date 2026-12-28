@@ -721,9 +721,9 @@ function addCashTx(id){const o=id?(db.txns.find(x=>x.id==id)||{}):{},m0=o.cm||(o
 // ===== Custom categories =====
 db.ccat=db.ccat||[];
 const CB=CATS.slice();
-function catSync(){const o=CB[CB.length-1];CATS.length=0;CB.slice(0,-1).concat(live('ccat').map(c=>[c.name,c.name]),[o,['__new','＋ Add new category…']]).forEach(c=>CATS.push(c))}
+function catSync(){const o=CB[CB.length-1];CATS.length=0;CB.slice(0,-1).concat(live('ccat').map(c=>[c.name,c.name]),[o,['__new','＋ Add new category…'],['__del','− Remove a custom category…']]).forEach(c=>CATS.push(c))}
 catSync();
-document.addEventListener('change',e=>{const s=e.target;if(!s||s.tagName!='SELECT'||s.name!='cat'||s.value!='__new')return;
+document.addEventListener('change',e=>{const s=e.target;if(!s||s.tagName!='SELECT'||s.name!='cat')return;if(s.value=='__del'){catDel(s);return}if(s.value!='__new')return;
  const n=(prompt('New category name')||'').trim().slice(0,24);if(!n){s.selectedIndex=0;return}
  const ex=[...s.options].find(o=>o.value.toLowerCase()==n.toLowerCase());if(ex){s.value=ex.value;return}
  put('ccat',{id:uid(),name:n});s.insertBefore(new Option(n,n),s.querySelector('option[value="Other"]')||s.options[s.options.length-1]);s.value=n});
@@ -765,6 +765,12 @@ const subsUp=()=>live('subs').filter(s=>s.on).map(s=>({n:s.name+' renewal',amt:s
 {const u1=window.upcoming;window.upcoming=()=>u1().concat(subsUp()).sort((a,b)=>a.dt-b.dt)}
 if(window.notifs){const n1=window.notifs;window.notifs=()=>n1().concat(live('subs').filter(s=>s.on).map(s=>{const dt=new Date(s.next+'T00:00'),d=dl(dt);return d<=3?{t:s.name+' renews '+inr(s.amt),s:'due '+fd(dt)+' · '+when({dt}),d,l:'Renewed',f:()=>subRenew(s.id)}:null}).filter(Boolean)).sort((a,b)=>a.d-b.d)}
 if(window.dayParts){const d1=window.dayParts;window.dayParts=()=>d1().concat([['Subscriptions',Math.ceil(sum(live('subs').filter(s=>s.on),subMo)/30/100)*100,'#d6336c']])}
+// ===== Remove custom categories =====
+function catDel(s){const C=live('ccat');s.selectedIndex=0;if(!C.length)return alert('You have no custom categories to remove.');
+ const n=(prompt('Remove which custom category? Type its name:\n'+C.map(c=>c.name).join(', '))||'').trim().toLowerCase(),c=C.find(x=>x.name.toLowerCase()==n);
+ if(!n)return;if(!c)return alert('There is no custom category with that name.');
+ if(!confirm('Remove "'+c.name+'"? Past transactions keep their category name.'))return;
+ [...s.options].forEach(o=>{if(o.value==c.name)o.remove()});put('ccat',{...c,d:1})}
 function render(keep){catSync();theme();$('#v').innerHTML=V[curV()]();{const h=sideHtml();if(h!==SD){SD=h;$('#side').innerHTML=h}}$('#m1').className=mode=='money'?'on':'';$('#m2').className=mode=='trips'?'on':'';$('#m3').className=mode=='split'?'on':'';$('#nav').innerHTML=mode=='split'?snav():mode=='trips'?tnav():[['home','Home'],['txns','Txns']].map(x=>`<button class="${tab==x[0]?'on':''}" onclick="go('${x[0]}')">${x[1]}</button>`).join('')+`<button class="fab" data-l=" Add transaction" onclick="addTxn()">+</button>`+[['wealth','Wealth'],['health','Health']].map(x=>`<button class="${tab==x[0]?'on':''}" onclick="go('${x[0]}')">${x[1]}</button>`).join('');chip();calDraw();bell();
  if(keep){const i=$('#q');if(i){i.focus();i.setSelectionRange(q.length,q.length)}}}
 db.nd=db.nd.filter(o=>o.u>Date.now()-15552e6);
